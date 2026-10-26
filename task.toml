@@ -1,0 +1,45 @@
+schema_version = "1.4"
+artifacts = ["/app/netsens/report.py"]
+
+[task]
+name = "afterquery/degenerate-flow-sensitivity"
+version = "1.0.0"
+description = "Repair a min-cost flow sensitivity report so every arc range, one-sided capacity rate, cost range, directional rate and named-corridor flow range describes the whole set of optimal flows and duals, exactly, on degenerate integer networks."
+authors = [{ name = "Yasharth Singh", email = "yasharthsingh1777@gmail.com" }]
+keywords = ["min-cost-flow", "sensitivity-analysis", "degeneracy", "shadow-prices", "parametric-linear-programming", "network-optimization", "joint-flow-ranges"]
+
+[metadata]
+author_name = "Yasharth Singh"
+author_email = "yasharthsingh1777@gmail.com"
+author_organization = "LifeCare Alliance"
+author_profile = "https://www.linkedin.com/in/singhyasharth"
+conflicts_of_interest = "None"
+domain = "mathematical-sciences"
+field = "operations-research"
+subfield = "Sensitivity analysis of degenerate network linear programs"
+category = "Science"
+subcategory = "Operations Research & Optimization"
+tags = ["min-cost-flow", "one-sided-shadow-prices", "cost-ranging", "optimal-face", "degenerate-lp", "capacity-planning", "corridor-flow-ranges"]
+expert_time_estimate_hours = 8
+difficulty_explanation = "Supply-chain planners and power-grid operators use sensitivity reports to decide where extra capacity is worth buying and how far a cost can drift before a plan changes, and they often track a handful of parallel or grouped lanes (a 'corridor') as one combined number rather than one lane at a time. With integer data, which is what real networks have, a network almost always has many optimal flows and many optimal dual prices, so the textbook report built from the one optimal solution a solver returns gives wrong capacity values, wrong cost ranges and finite numbers where the true answer is that the change is infeasible. The legacy report does exactly that and is correct on the three non-degenerate public examples. Fixing the per-arc fields means reasoning about the whole set of optimal solutions: flow ranges from what can be re-routed at zero extra cost, one-sided rates from a first-order re-routing problem at the optimum, and cost ranges from the cheapest detours around an arc in the optimal flows that carry the least or the most on it -- this part of the theory is standard and a capable agent typically reconstructs it directly. The part that isn't available to recall is the corridor field: the combined flow range of a named group of arcs is not the sum of each arc's own range, because two arcs can each reach their own best case only by drawing on the same spare capacity elsewhere in the network, which no single optimal flow can grant to both at once. Getting it right means recognising that the same zero-reduced-cost-residual-graph machinery used for a single arc's range still applies when the quantity being ranged is a sum over several arcs -- a composition step with no name in the literature to pattern-match against, that has to be derived and checked against a constructed case rather than looked up. Re-solving the network for every perturbation gives exact answers but is far too slow at the stated sizes. 45 of the 47 hidden networks are synthetic, produced by seeded generators (random degenerate networks, tied-cost logistics networks with a hub, and chains of dense clusters joined by fully used bridge arcs; 4 to 90 nodes and up to 490 arcs), and 2 are small hand-built networks isolating the corridor requirement, because the task needs exactly known answers."
+solution_explanation = "Solve once with the provided solver to get an optimal flow x and optimal potentials. The optimal flows are the feasible flows that respect the potentials' zero/nonzero reduced costs, so each arc's flow range is its current flow minus or plus a max-flow of re-routing through zero-reduced-cost residual arcs. Every one-sided rate (capacity raise or lower, or any query direction) is the optimal value of a min-cost flow for the change itself at x: arcs strictly inside their bounds may move either way, arcs at a bound only away from it, and capacity changes bind only where the arc is saturated; an infeasible first-order problem means null. For cost ranges, V is concave in the arc's cost with slope flow_min to the right and flow_max to the left; the breakpoints are the cheapest residual path around the arc in an optimal flow carrying flow_min (upper limit) or flow_max (lower limit, negated). For a corridor, the same zero-reduced-cost residual graph is reused for one more min-cost flow, this time with zero supply everywhere (a pure circulation) and a cost of +-1 assigned to each member arc's own residual edges depending on direction and which extreme is wanted; its optimum is exactly how far the group's combined flow can move from its current total, because any change to the group's total across optimal flows is itself such a circulation."
+verification_explanation = "The separate offline verifier collects only /app/netsens/report.py, runs it next to pristine copies of the provided solver and CLI as an unprivileged user that cannot read the tests, under a 15-second CPU limit per network, and compares every field of every report exactly (integers and nulls, type-strict) with sealed expected reports for 47 networks. Each expected report was produced by the reference and confirmed at authoring time by an independent implementation: small, cluster and small logistics networks by a definitional oracle with its own cycle-cancelling solver (lexicographic re-solves, exact secant halving, exact breakpoint search), larger networks by an exact perturb-and-re-solve baseline; both independent checks compute corridor ranges by the same lexicographic device already used for single-arc flow ranges (minimize the real cost, scaled well above the largest possible group total, then break ties toward the group's combined flow), which shares no code with the reference's residual-circulation shortcut. Local runs: reference passes all 47 (at most 4.5 seconds per network); the untouched legacy report, four partial per-arc repairs, a correct but slow re-solve approach, two cheats, and a fifth partial repair that gets every per-arc field exactly right but sums individual arc ranges for corridors (matching the reference on cost/arcs/queries in all 47 cases, disagreeing only on the 9 of 109 corridors, across 7 generated networks plus one hand-built one, where members actually interact) all score 0. Reward is binary and every case is reported in CTRF."
+relevant_experience = "Linear and network optimization, LP duality and sensitivity analysis under degeneracy, min-cost flow algorithms."
+
+[verifier]
+timeout_sec = 1800.0
+environment_mode = "separate"
+
+[verifier.environment]
+network_mode = "no-network"
+
+[agent]
+timeout_sec = 14400.0
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 1800.0
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+gpus = 0
